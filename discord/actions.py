@@ -158,6 +158,32 @@ def upsert_onboarding_prompt(
     print(f"    Option            : \"{option_label}\" -> grants role on select")
 
 
+def wire_channel_to_prompt(
+    token: str,
+    guild_id: str,
+    prompt_index: int,
+    channel_id: str,
+) -> int:
+    onboarding = api_get(token, f"/guilds/{guild_id}/onboarding")
+    prompts    = onboarding.get("prompts", [])
+    target     = prompts[prompt_index]
+    changed    = 0
+    for opt in target.get("options", []):
+        ids = set(opt.get("channel_ids", []))
+        if channel_id not in ids:
+            opt["channel_ids"] = list(ids | {channel_id})
+            changed += 1
+            print(f"[+] Wired {channel_id} -> option '{opt.get('title', '')}'")
+    if changed:
+        api_put(token, f"/guilds/{guild_id}/onboarding", {
+            "prompts":             prompts,
+            "default_channel_ids": onboarding.get("default_channel_ids", []),
+            "enabled":             True,
+            "mode":                onboarding.get("mode", 0),
+        })
+    return changed
+
+
 def apply_overwrite(token: str, channel_id: str, role_id: str, allow: int, deny: int) -> None:
     api_put_overwrite(token, channel_id, role_id, allow, deny)
     print(f"[+] Overwrite applied : channel={channel_id} role={role_id} allow={allow} deny={deny}")
